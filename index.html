@@ -35,7 +35,7 @@
   #hero.dim{opacity:.18;filter:blur(1px)}
 
   /* hint */
-  #hint{position:fixed;bottom:max(58px,calc(env(safe-area-inset-bottom) + 52px));left:50%;
+  #hint{position:fixed;bottom:max(104px,calc(env(safe-area-inset-bottom) + 98px));left:50%;
     transform:translateX(-50%);z-index:6;font-size:13.5px;letter-spacing:.02em;
     color:rgba(255,236,206,.66);background:rgba(12,14,20,.34);
     border:1px solid rgba(232,201,138,.18);backdrop-filter:blur(9px);
@@ -44,7 +44,7 @@
     box-shadow:0 6px 26px rgba(0,0,0,.35)}
 
   /* credit */
-  #credit{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:0;right:0;
+  #credit{position:fixed;bottom:max(16px,calc(env(safe-area-inset-bottom) + 6px));left:0;right:0;
     text-align:center;z-index:6;font-size:11.5px;letter-spacing:.06em;
     color:rgba(232,201,138,.5);pointer-events:none}
   #credit b{font-weight:600;color:rgba(232,201,138,.78);letter-spacing:.16em}
@@ -98,7 +98,7 @@
 
   @media (max-width:520px){
     #hero .en{letter-spacing:.26em}
-    #hint{font-size:12px;bottom:max(52px,calc(env(safe-area-inset-bottom) + 46px));padding:7px 13px}
+    #hint{font-size:12px;bottom:max(88px,calc(env(safe-area-inset-bottom) + 82px));padding:7px 13px}
     #credit{font-size:10.5px}
     #namegate .card{padding:26px 20px 20px}
     #namegate h1{font-size:22px}
@@ -506,8 +506,8 @@ X.adapt = function (dt) {
       '}'
     ].join('\n'), {
       tSharp: { value: null }, tDof: { value: null }, tBloom: { value: null }, tDepth: { value: null },
-      res: { value: new THREE.Vector2(w, h) }, exposure: { value: 1.12 }, bloom: { value: 0.30 }, dofAmt: { value: 0.65 },
-      grain: { value: 0.16 }, vignette: { value: 0.55 }, ca: { value: 1.0 }, time: { value: 0 },
+      res: { value: new THREE.Vector2(w, h) }, exposure: { value: 1.42 }, bloom: { value: 0.30 }, dofAmt: { value: 0.65 },
+      grain: { value: 0.09 }, vignette: { value: 0.55 }, ca: { value: 1.0 }, time: { value: 0 },
       focus: { value: 20 }, focal: { value: 10 }, near: { value: 0.02 }, far: { value: 300 },
       flash: { value: 0 }, flashColor: { value: new THREE.Color(1.0, 0.86, 0.66) }, fade: { value: 1 }, sat: { value: 1.06 }
     });
@@ -697,7 +697,7 @@ X.adapt = function (dt) {
 
   T.paperTexture = function (kind, hue) {
     var s = 256, c = T.canvas(s, s), g = c.getContext('2d');
-    g.fillStyle = 'hsl(' + hue + ',46%,52%)'; g.fillRect(0, 0, s, s);
+    g.fillStyle = 'hsl(' + hue + ',34%,40%)'; g.fillRect(0, 0, s, s);
     g.globalAlpha = 0.5;
     if (kind === 0) { // stripes
       g.strokeStyle = 'rgba(255,248,225,0.85)'; g.lineWidth = 7;
@@ -793,8 +793,8 @@ X.adapt = function (dt) {
         'void main(){',
         ' vec3 d = normalize(vDir);',
         ' float up = clamp(d.y*0.5+0.5, 0.0, 1.0);',
-        ' vec3 zenith = vec3(0.006,0.010,0.026);',
-        ' vec3 horiz = vec3(0.028,0.040,0.066);',
+        ' vec3 zenith = vec3(0.004,0.006,0.016);',
+        ' vec3 horiz = vec3(0.020,0.026,0.042);',
         ' vec3 col = mix(horiz, zenith, pow(up,0.75));',
         ' float neb = fbm(d.xz*3.0 + d.y*1.5 + 4.0);',
         ' col += vec3(0.045,0.055,0.10)*pow(neb,2.2);',
@@ -817,23 +817,27 @@ X.adapt = function (dt) {
   };
 
   /* ---------- ground ---------- */
+  T.groundHeight = function (x, z) {
+    var r = Math.sqrt(x * x + z * z);
+    var h = X.fbm(x * 0.09, z * 0.09, 2.2) * 0.85 + X.fbm(x * 0.3, z * 0.3, 9.1) * 0.16;
+    h *= X.clamp(1 - r / 70, 0, 1) * 1.6 + 0.12;
+    h += Math.max(0, 0.5 - r * 0.09) * 0.9;
+    return h - 0.05;
+  };
+
   T.buildGround = function (snowTex) {
-    var g = new THREE.CircleGeometry(90, 128, 0, Math.PI * 2);
+    var g = new THREE.CircleGeometry(240, 160, 0, Math.PI * 2);
     var pos = g.attributes.position;
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), y = pos.getY(i);
-      var r = Math.sqrt(x * x + y * y);
-      var h = X.fbm(x * 0.09, y * 0.09, 2.2) * 0.85 + X.fbm(x * 0.3, y * 0.3, 9.1) * 0.16;
-      h *= X.clamp(1 - r / 26, 0, 1) * 1.2 + 0.15;
-      h += Math.max(0, 0.5 - r * 0.09) * 0.9; // mound under the tree
-      pos.setZ(i, h - 0.05);
+      pos.setZ(i, T.groundHeight(x, y));
     }
     g.computeVertexNormals();
     var t = snowTex.clone();
     t.needsUpdate = true;
     t.repeat.set(22, 22);
     var m = new THREE.MeshStandardMaterial({
-      map: t, color: 0x8a97ad, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.3
+      map: t, color: 0x44536e, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.22
     });
     var mesh = new THREE.Mesh(g, m);
     mesh.rotation.x = -Math.PI / 2;
@@ -914,7 +918,7 @@ X.adapt = function (dt) {
       var y = t * T.H * 0.995;
       var sway = Math.sin(t * 2.2) * 0.05;
       pts.push(new THREE.Vector3(sway, y, Math.cos(t * 1.7) * 0.045));
-      radii.push(0.30 * Math.pow(1 - t, 0.55) + 0.035);
+      radii.push(0.145 * Math.pow(1 - t, 0.55) + 0.022);
     }
     tb.add(pts, radii, 14);
     var geo = tb.build();
@@ -1035,7 +1039,7 @@ X.adapt = function (dt) {
     var geo = T.needleGeometry(X.Q.needleSeg);
     var mat = new THREE.MeshStandardMaterial({
       color: 0xffffff, roughness: 0.66, metalness: 0.03, side: THREE.DoubleSide,
-      envMapIntensity: 0.5, vertexColors: false
+      envMapIntensity: 0.12, vertexColors: false
     });
     mat.onBeforeCompile = function (sh) {
       sh.fragmentShader = sh.fragmentShader.replace(
@@ -1084,8 +1088,8 @@ X.adapt = function (dt) {
         mesh.setMatrixAt(k, m4);
         // colour: deep green with variation, browner deep inside
         var hue = 0.302 + (rnd() - 0.5) * 0.028;
-        var light = 0.075 + rnd() * 0.10 + (1 - site.t) * 0.015;
-        var sat2 = 0.42 + rnd() * 0.22;
+        var light = 0.028 + rnd() * 0.042 + (1 - site.t) * 0.008;
+        var sat2 = 0.36 + rnd() * 0.20;
         var c = new THREE.Color().setHSL(hue, sat2, light);
         col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
         k++;
@@ -1134,35 +1138,35 @@ X.adapt = function (dt) {
   T.buildLights = function (scene) {
     var rnd = X.rng(9911);
     var bulbs = [];
-    var strings = X.Q.bulbs > 300 ? 9 : 7;
-    for (var s = 0; s < strings; s++) {
-      var turns = 3.4 + rnd() * 1.6;
-      var y0 = 0.6 + s * 0.42;
-      var y1 = T.H - 0.5;
-      var steps = Math.round(26 + 14 * rnd());
-      var a0 = rnd() * 6.283;
-      for (var i = 0; i <= steps; i++) {
-        var u = i / steps;
-        var y = X.lerp(y0, y1, u);
-        var ang = a0 + u * turns * 6.283;
-        var r = T.profile(y) * (1.01 + 0.05 * Math.sin(u * 22 + s));
+    var strands = X.Q.bulbs > 400 ? 13 : 9;
+    var perStrand = Math.max(6, Math.floor(X.Q.bulbs / strands));
+    for (var s = 0; s < strands; s++) {
+      var phase = (s / strands) * 6.283185 + (rnd() - 0.5) * 0.12;
+      var turns = 2.7 + rnd() * 1.5;
+      var dirFlip = s % 2 ? 1 : -1;
+      for (var i = 0; i < perStrand; i++) {
+        var u = i / (perStrand - 1);
+        var y = 0.72 + u * (T.H - 1.3);
+        var ang = phase + dirFlip * u * turns * 6.283185;
+        var r = T.profile(y) * (1.0 + 0.035 * Math.sin(u * 15.0 + s * 2.1));
         bulbs.push({
-          p: new THREE.Vector3(Math.cos(ang) * r, y + Math.sin(u * 9 + s) * 0.05, Math.sin(ang) * r),
+          p: new THREE.Vector3(Math.cos(ang) * r, y + Math.sin(u * 11.0 + s) * 0.04, Math.sin(ang) * r),
           ph: rnd() * 6.283,
-          sp: 0.7 + rnd() * 1.9,
+          sp: 0.55 + rnd() * 2.2,
           warm: rnd(),
-          i: 0.55 + rnd() * 0.45
+          i: 0.5 + rnd() * 0.5,
+          size: 0.55 + Math.pow(rnd(), 1.6) * 1.5
         });
-        if (bulbs.length > X.Q.bulbs) break;
       }
     }
-    var geo = new THREE.SphereGeometry(0.026, 8, 6);
+    var geo = new THREE.SphereGeometry(0.032, 8, 6);
     var mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
     var mesh = new THREE.InstancedMesh(geo, mat, bulbs.length);
     mesh.frustumCulled = false;
     var col = new Float32Array(bulbs.length * 3);
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1);
     for (var b = 0; b < bulbs.length; b++) {
+      sc.setScalar(bulbs[b].size);
       m4.compose(bulbs[b].p, q, sc);
       mesh.setMatrixAt(b, m4);
       var c = new THREE.Color().setHSL(0.09 - bulbs[b].warm * 0.03, 0.85, 0.62);
@@ -1202,7 +1206,8 @@ X.adapt = function (dt) {
         ' vGlow = tw;',
         ' mv.xyz += normalize(-mv.xyz) * 0.0;',
         ' vec4 p = projectionMatrix * mv;',
-        ' p.xy += (uv-0.5)*uSize*tw*projectionMatrix[1][1]*2.0/max(0.001,-mv.z)*1.0;',
+        ' float szv = 0.55 + fract(seed*7.31)*1.05;',
+        ' p.xy += (uv-0.5)*uSize*szv*tw*projectionMatrix[1][1]*2.0/max(0.001,-mv.z);',
         ' gl_Position = p;',
         '}'
       ].join('\n'),
@@ -1217,14 +1222,17 @@ X.adapt = function (dt) {
 
     // a handful of real point lights that actually light the foliage
     var lights = [];
-    var nLights = X.Q.pointLights;
+    var nLights = X.Q.pointLights + 2;
     var picks = [];
     for (var l = 0; l < nLights; l++) {
-      var idx = Math.floor((l + 0.5) / nLights * bulbs.length);
-      var bp = bulbs[Math.min(bulbs.length - 1, idx)].p;
-      var pl = new THREE.PointLight(new THREE.Color(0xffc890), 8.0, 7.5, 2.0);
+      var uy = (l + 0.6) / nLights;
+      var ly = 1.1 + uy * (T.H - 2.6);
+      var la = l * 2.399963 + 0.4;
+      var lr = T.profile(ly) * (0.72 + (l % 3) * 0.06);
+      var bp = new THREE.Vector3(Math.cos(la) * lr, ly, Math.sin(la) * lr);
+      var pl = new THREE.PointLight(new THREE.Color(0xffab5e), 22.0, 11.0, 2.0);
       pl.position.copy(bp);
-      pl.userData = { ph: rnd() * 6.283, base: 9 + rnd() * 5 };
+      pl.userData = { ph: rnd() * 6.283, base: 20 + rnd() * 12 };
       scene.add(pl);
       lights.push(pl);
       picks.push(bp);
@@ -1317,26 +1325,51 @@ X.adapt = function (dt) {
 
   T.buildStar = function (scene) {
     var g = new THREE.Group();
-    var geo = T.starGeo(0.62, 0.26, 0.1);
+    var geo = T.starGeo(0.86, 0.35, 0.34);
     var mat = new THREE.MeshStandardMaterial({
-      color: 0xfff0c4, emissive: new THREE.Color(0xffd27a), emissiveIntensity: 3.2,
-      metalness: 0.85, roughness: 0.22, envMapIntensity: 2.0
+      color: 0xfff4d8, emissive: new THREE.Color(0xffdc9e), emissiveIntensity: 5.0,
+      metalness: 0.92, roughness: 0.14, envMapIntensity: 3.0, flatShading: true
     });
     var mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = T.H + 0.42;
+    mesh.position.y = T.H + 0.44;
     g.add(mesh);
-    var halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: T.radialTexture('rgba(255,250,232,1)', 'rgba(255,214,140,0.42)', 'rgba(255,170,60,0)', 2),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true
-    }));
-    halo.scale.setScalar(2.6);
-    halo.position.y = T.H + 0.42;
-    g.add(halo);
-    var light = new THREE.PointLight(0xffd9a0, 18, 16, 2.0);
+
+    // rays: an additive billboard with soft spikes and a hot core
+    var rayMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uSize: { value: 6.0 }, uIntensity: { value: 0.55 } },
+      vertexShader: [
+        'precision highp float;uniform float uSize;varying vec2 vUv;',
+        'void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);',
+        'mv.xy += (uv-0.5)*uSize;gl_Position=projectionMatrix*mv;}'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;varying vec2 vUv;uniform float uTime;uniform float uIntensity;',
+        'void main(){',
+        ' vec2 p = (vUv-0.5)*2.0;',
+        ' float r = length(p);',
+        ' float a = atan(p.y,p.x);',
+        ' float core = exp(-r*r*26.0);',
+        ' float spikes = pow(max(0.0,cos(a*4.0 + uTime*0.05)),26.0) * exp(-r*3.4);',
+        ' float spikes2 = pow(max(0.0,cos(a*4.0 + 0.785 + uTime*0.03)),34.0) * exp(-r*5.2)*0.6;',
+        ' float halo = exp(-r*2.6)*0.30 + exp(-r*6.0)*0.35;',
+        ' float v = core*2.6 + (spikes+spikes2)*0.9 + halo;',
+        ' vec3 col = mix(vec3(1.0,0.78,0.45), vec3(1.0,0.97,0.88), clamp(core*1.6,0.0,1.0));',
+        ' gl_FragColor = vec4(col*v*uIntensity, v*uIntensity);',
+        '}'
+      ].join('\n')
+    });
+    var rays = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), rayMat);
+    rays.position.y = T.H + 0.44;
+    rays.frustumCulled = false;
+    rays.renderOrder = 3;
+    g.add(rays);
+
+    var light = new THREE.PointLight(0xffd9a0, 30, 20, 2.0);
     light.position.set(0, T.H + 0.5, 0);
     g.add(light);
     scene.add(g);
-    return { group: g, mesh: mesh, halo: halo, light: light, mat: mat };
+    return { group: g, mesh: mesh, rays: rays, rayMat: rayMat, light: light, mat: mat };
   };
 
   /* ---------- gifts ---------- */
@@ -1347,23 +1380,73 @@ X.adapt = function (dt) {
     var group = new THREE.Group();
     var gifts = [];
     var n = X.Q.gifts;
+    var heroAz = 0.35;
+    for (var hI = 0; hI < 3; hI++) {
+      var ha = heroAz + (hI - 1) * 0.30;
+      var hr = 8.4 + hI * 0.85;
+      var hw = 0.66 + rnd() * 0.4, hh = 0.72 + rnd() * 0.5, hd = 0.62 + rnd() * 0.36;
+      var hg = new THREE.Group();
+      hg.position.set(Math.sin(ha) * hr, T.groundHeight(Math.sin(ha) * hr, Math.cos(ha) * hr) - 0.02, Math.cos(ha) * hr);
+      hg.rotation.y = -ha + (rnd() - 0.5) * 0.3;
+      var hp = papers[Math.floor(rnd() * papers.length)];
+      var hpm = new THREE.MeshStandardMaterial({ map: hp, roughness: 0.38, metalness: 0.07, envMapIntensity: 1.9 });
+      var hrm = new THREE.MeshStandardMaterial({ color: ribbonCols[Math.floor(rnd() * ribbonCols.length)], roughness: 0.3, metalness: 0.65, envMapIntensity: 2.0 });
+      var hbody = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), hpm);
+      hbody.position.y = hh / 2; hbody.castShadow = true; hbody.receiveShadow = false;
+      hg.add(hbody);
+      var hlid = new THREE.Group();
+      var hlm = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.05, 0.1, hd * 1.05), hpm);
+      hlm.position.y = 0; hlm.castShadow = true;
+      hlid.add(hlm);
+      hlid.add(new THREE.Mesh(new THREE.BoxGeometry(hw * 1.08, 0.11, 0.06), hrm));
+      hlid.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, hd * 1.08), hrm));
+      hlid.position.y = hh + 0.05;
+      hg.add(hlid);
+      var hb1 = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.01, hh * 1.005, 0.055), hrm); hb1.position.y = hh / 2;
+      var hb2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, hh * 1.005, hd * 1.01), hrm); hb2.position.y = hh / 2;
+      hg.add(hb1); hg.add(hb2);
+      var hbow = new THREE.Group();
+      for (var bk = 0; bk < 3; bk++) {
+        var htor = new THREE.Mesh(new THREE.TorusGeometry(hw * 0.15, 0.032, 8, 20, Math.PI * 1.4), hrm);
+        htor.rotation.z = -0.6 + bk * 0.6; htor.rotation.y = bk * 2.1;
+        hbow.add(htor);
+      }
+      hbow.position.y = hh + 0.11;
+      hg.add(hbow);
+      var hsh = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.6, hd * 1.6), new THREE.MeshBasicMaterial({
+        map: T.radialTexture('rgba(0,0,0,0.6)', 'rgba(0,0,0,0.28)', 'rgba(0,0,0,0)', 2), transparent: true, depthWrite: false, opacity: 0.8
+      }));
+      hsh.rotation.x = -Math.PI / 2; hsh.position.y = 0.014;
+      hg.add(hsh);
+      var hinner = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.9, hd * 0.9), new THREE.MeshBasicMaterial({
+        color: 0xffdca8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      hinner.rotation.x = -Math.PI / 2; hinner.position.y = hh - 0.01;
+      hg.add(hinner);
+      var hgl = new THREE.PointLight(0xffc98a, 7.0, 4.2, 2.0);
+      hgl.position.set(0, hh * 0.9, 0);
+      hg.add(hgl);
+      gifts.push({ group: hg, lid: hlid, body: hbody, inner: hinner, w: hw, h: hh, d: hd,
+        open: 0, target: 0, card: null, idx: gifts.length, message: cardData[(gifts.length + 7) % cardData.length], baseY: 0 });
+      group.add(hg);
+    }
     for (var i = 0; i < n; i++) {
       var a = (i / n) * 6.283 + rnd() * 0.22;
-      var ring = 3.55 + rnd() * 2.9;
-      var w = 0.5 + rnd() * 0.75, h = 0.34 + rnd() * 0.55, d = 0.5 + rnd() * 0.7;
+      var ring = 4.35 + rnd() * 2.2;
+      var w = 0.5 + rnd() * 0.6, h = 0.5 + rnd() * 0.65, d = 0.5 + rnd() * 0.55;
       var g = new THREE.Group();
-      g.position.set(Math.cos(a) * ring, 0, Math.sin(a) * ring);
+      g.position.set(Math.cos(a) * ring, T.groundHeight(Math.cos(a) * ring, Math.sin(a) * ring) - 0.02, Math.sin(a) * ring);
       g.rotation.y = rnd() * 6.283;
       var paper = papers[Math.floor(rnd() * papers.length)];
       var pmat = new THREE.MeshStandardMaterial({
-        map: paper, roughness: 0.62 + rnd() * 0.25, metalness: 0.04, envMapIntensity: 0.9
+        map: paper, roughness: 0.38 + rnd() * 0.2, metalness: 0.08, envMapIntensity: 2.3
       });
       var rmat = new THREE.MeshStandardMaterial({
         color: ribbonCols[Math.floor(rnd() * ribbonCols.length)], roughness: 0.35, metalness: 0.55, envMapIntensity: 1.6
       });
       var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pmat);
       body.position.y = h / 2;
-      body.castShadow = true; body.receiveShadow = true;
+      body.castShadow = true; body.receiveShadow = false;
       g.add(body);
       var lidH = 0.07 + h * 0.06;
       var lid = new THREE.Group();
@@ -1394,6 +1477,13 @@ X.adapt = function (dt) {
       bow.position.y = h + lidH + 0.02;
       g.add(bow);
       // inner light + card (hidden until opened)
+      var shadow = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.55, d * 1.55), new THREE.MeshBasicMaterial({
+        map: T.radialTexture('rgba(0,0,0,0.62)', 'rgba(0,0,0,0.30)', 'rgba(0,0,0,0)', 2),
+        transparent: true, depthWrite: false, opacity: 0.85
+      }));
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.012;
+      g.add(shadow);
       var inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, d * 0.9), new THREE.MeshBasicMaterial({
         color: 0xffdca8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
       }));
@@ -2077,6 +2167,7 @@ X.adapt = function (dt) {
 
     T.buildEnvironment(renderer, scene);
     scene.environmentIntensity = 0.6;
+    scene.fog = new THREE.FogExp2(0x0a1120, 0.019);
 
     var sky = T.buildSky();
     sky.material.uniforms.uTime.value = 0;
@@ -2093,15 +2184,15 @@ X.adapt = function (dt) {
       gp.setZ(i, X.fbm(x * 0.012, y * 0.012, 4.4) * 6.0 * X.clamp(r / 40, 0, 1) - 0.2 + X.fbm(x * 0.05, y * 0.05, 1.1) * 0.5);
     }
     ground.geometry.computeVertexNormals();
-    ground.material.color = new THREE.Color(0x9fb0cc);
-    ground.material.envMapIntensity = 0.9;
+    ground.material.color = new THREE.Color(0x5c6d8c);
+    ground.material.envMapIntensity = 0.6;
     scene.add(ground);
     W.ground = ground;
 
     // giant star
     var starGeo = T.starGeo(2.6, 1.0, 0.5);
     var starMat = new THREE.MeshStandardMaterial({
-      color: 0xfff6e0, emissive: new THREE.Color(0xffd79a), emissiveIntensity: 4.5,
+      color: 0xfff6e0, emissive: new THREE.Color(0xffd79a), emissiveIntensity: 1.9,
       metalness: 0.6, roughness: 0.3
     });
     var bigStar = new THREE.Mesh(starGeo, starMat);
@@ -2109,9 +2200,9 @@ X.adapt = function (dt) {
     scene.add(bigStar);
     var halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: T.radialTexture('rgba(255,250,235,1)', 'rgba(255,214,150,0.35)', 'rgba(255,170,80,0)', 2),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.55
     }));
-    halo.scale.setScalar(120);
+    halo.scale.setScalar(58);
     halo.position.copy(bigStar.position);
     scene.add(halo);
     var starLight = new THREE.DirectionalLight(0xffd9a8, 1.9);
@@ -2164,8 +2255,8 @@ X.adapt = function (dt) {
     scene.add(films.mesh);
     var filmData = X.C.films.map(function (t, i) {
       var a = (i / X.C.films.length) * 6.283 + (rnd() - 0.5) * 0.16;
-      var rr = 21 + rnd() * 13;
-      var y = 1.6 + Math.pow(rnd(), 0.7) * 17;
+      var rr = 26 + (i % 5) * 7.5 + rnd() * 3;
+      var y = 1.5 + ((i * 3) % 9) * 2.1 + rnd() * 1.2;
       return { a: a, r: rr, y: y, base: new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr) };
     });
     W.films = films; W.filmData = filmData;
@@ -2175,7 +2266,7 @@ X.adapt = function (dt) {
         var d = filmData[i];
         var a = d.a + W.filmRot;
         var p = new THREE.Vector3(Math.cos(a) * d.r, d.y, Math.sin(a) * d.r);
-        films.set(i, p, 0.52, { r: 0.82, g: 0.9, b: 1.0 }, 0.92);
+        films.set(i, p, 0.95, { r: 0.80, g: 0.88, b: 1.0 }, 0.72);
       }
       films.commit();
     }
@@ -2185,17 +2276,17 @@ X.adapt = function (dt) {
     var gtexts = X.C.greetings.map(function (g) { return g.ar + '   ·   ' + g.en; });
     var greet = X.TX.field(gtexts, 78, { family: '"Amiri", "Cormorant Garamond", Georgia, serif', weight: '600', glow: 'rgba(255,190,110,0.9)', blur: 26, pad: 26 });
     greet.mat.uniforms.uBob.value = 0.5;
-    greet.mat.uniforms.uOpacity.value = 0.8;
+    greet.mat.uniforms.uOpacity.value = 0.42;
     scene.add(greet.mesh);
     var greetData = X.C.greetings.map(function (g, i) {
       var a = (i / X.C.greetings.length) * 6.283 + 0.4;
-      var rr = 46 + rnd() * 26;
+      var rr = 78 + rnd() * 40;
       var y = 9 + rnd() * 26;
       return { a: a, r: rr, y: y };
     });
     for (var gi = 0; gi < greetData.length; gi++) {
       var gd = greetData[gi];
-      greet.set(gi, new THREE.Vector3(Math.cos(gd.a) * gd.r, gd.y, Math.sin(gd.a) * gd.r), 2.2, { r: 1.0, g: 0.86, b: 0.66 }, 0.75);
+      greet.set(gi, new THREE.Vector3(Math.cos(gd.a) * gd.r, gd.y, Math.sin(gd.a) * gd.r), 4.2, { r: 1.0, g: 0.86, b: 0.66 }, 0.30);
     }
     greet.commit();
     W.greet = greet;
@@ -2264,7 +2355,7 @@ X.adapt = function (dt) {
       var ga = t * 0.012;
       for (var i = 0; i < greetData.length; i++) {
         var gd = greetData[i];
-        greet.set(i, new THREE.Vector3(Math.cos(gd.a + ga) * gd.r, gd.y + Math.sin(t * 0.25 + i) * 0.8, Math.sin(gd.a + ga) * gd.r), 2.2, { r: 1.0, g: 0.86, b: 0.66 }, 0.75);
+        greet.set(i, new THREE.Vector3(Math.cos(gd.a + ga) * gd.r, gd.y + Math.sin(t * 0.25 + i) * 0.8, Math.sin(gd.a + ga) * gd.r), 4.2, { r: 1.0, g: 0.86, b: 0.66 }, 0.30);
       }
       greet.commit();
       if (W.cardShown >= 0) {
@@ -2327,7 +2418,7 @@ X.adapt = function (dt) {
   /* ---------------- tree world ---------------- */
   function buildTreeWorld() {
     var scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x060911, 0.028);
+    scene.fog = new THREE.FogExp2(0x131c30, 0.07);
     T.buildEnvironment(X.renderer, scene);
     var W = { scene: scene };
 
@@ -2360,7 +2451,7 @@ X.adapt = function (dt) {
     W.portal = T.buildPortal(scene);
 
     // moonlight + shadows
-    var moon = new THREE.DirectionalLight(0xa8c8ff, 1.15);
+    var moon = new THREE.DirectionalLight(0x9db8e8, 0.34);
     moon.position.set(-9, 16, 11);
     moon.castShadow = !!X.Q.shadow;
     if (X.Q.shadow) {
@@ -2373,17 +2464,30 @@ X.adapt = function (dt) {
     }
     scene.add(moon);
     W.moon = moon;
-    scene.add(new THREE.HemisphereLight(0x33456b, 0x0a0c12, 0.62));
+    scene.add(new THREE.HemisphereLight(0x2b3a5a, 0x080a10, 0.10));
 
     // lights inside the tree so the interior reads when you push in
     W.inner = [];
     for (var i = 0; i < 2; i++) {
-      var pl = new THREE.PointLight(0xffc98a, 6.5, 7, 2);
-      pl.position.set(i ? 0.7 : -0.6, i ? 1.4 : 3.4, i ? -0.5 : 0.6);
+      var pl = new THREE.PointLight(0xffc07a, 13, 11, 2);
+      pl.position.set(i ? 1.6 : -1.8, i ? 1.5 : 3.6, i ? 1.4 : 1.8);
       scene.add(pl);
       W.inner.push(pl);
     }
 
+    var spill = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: T.radialTexture('rgba(255,196,120,0.5)','rgba(255,150,70,0.16)','rgba(255,120,40,0)',2),
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.3
+    }));
+    spill.scale.setScalar(26); spill.position.set(0, 4.6, -2.2);
+    scene.add(spill);
+    // warm light around the gift ring so the presents read as objects
+    for (var gl2 = 0; gl2 < 5; gl2++) {
+      var ga2 = gl2 * 1.2566 + 0.6;
+      var gl3 = new THREE.PointLight(0xffb877, 20.0, 16.0, 2.0);
+      gl3.position.set(Math.cos(ga2) * 6.4, 1.7, Math.sin(ga2) * 6.4);
+      scene.add(gl3);
+    }
     W.snow = T.buildSnowfall(lt.picks);
     scene.add(W.snow);
 
@@ -2415,7 +2519,8 @@ X.adapt = function (dt) {
       }
       W.star.mesh.rotation.y += dt * 0.12;
       W.star.mat.emissiveIntensity = 3.0 + Math.sin(t * 1.1) * 0.5;
-      W.star.halo.material.opacity = 0.85 + Math.sin(t * 1.3) * 0.1;
+      W.star.rayMat.uniforms.uTime.value = t;
+      W.star.rayMat.uniforms.uIntensity.value = 0.5 + Math.sin(t * 0.9) * 0.06;
       // gifts open/close
       for (var g = 0; g < W.gifts.items.length; g++) {
         var it = W.gifts.items[g];
@@ -2440,9 +2545,9 @@ X.adapt = function (dt) {
 
   /* ---------------- camera rig ---------------- */
   var rig = {
-    az: 0.35, pol: 0.1, dist: 19.4,
-    azV: 0, polV: 0, distT: 19.4,
-    target: new THREE.Vector3(0, 5.4, 0),
+    az: 0.35, pol: -0.105, dist: 20.6,
+    azV: 0, polV: 0, distT: 20.6,
+    target: new THREE.Vector3(0, 4.7, 0),
     idle: 0, mode: 'tree', flash: 0, flashT: 0, trans: 0, transDir: 0,
     skyAz: 0.6, skyPol: 0.06, skyDist: 17, skyDistT: 17, skyAzV: 0
   };
@@ -2485,8 +2590,8 @@ X.adapt = function (dt) {
       cy + Math.sin(t * 0.27) * 0.1,
       Math.cos(rig.az) * (cr + breathe)
     );
-    var lookY = rig.target.y + 0.35 - Math.min(1.0, Math.max(0, (6 - d) / 6)) * 1.9;
-    cam.lookAt(0, lookY, 0);
+    var lookY = rig.target.y + 0.15 - Math.min(1.0, Math.max(0, (6 - d) / 6)) * 1.9;
+    cam.lookAt(1.05, lookY, -0.45);
     cam.rotation.z = Math.sin(t * 0.21) * 0.006;
     X.focusDist = Math.max(0.4, d - 2.0);
     X.focalRange = 22 + d * 1.4;
