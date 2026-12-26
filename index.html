@@ -31,6 +31,13 @@
   #hero .ar{display:block;margin-top:.22em;font-size:clamp(15px,1.7vw,23px);
     color:var(--gold);letter-spacing:.02em;
     text-shadow:0 0 16px rgba(255,190,110,.42),0 1px 2px rgba(0,0,0,.55)}
+  /* wide screens: the star owns the top centre, so the headline moves to the
+     reading start (top right in RTL) instead of sitting inside its glow */
+  @media (min-aspect-ratio: 6/5) {
+    #hero{left:auto;right:4.2vw;top:max(30px,env(safe-area-inset-top));text-align:right;max-width:52vw}
+    #hero .en{font-size:clamp(18px,1.6vw,27px);letter-spacing:.3em}
+    #hero .ar{font-size:clamp(14px,1.15vw,20px)}
+  }
   #hero.personal{cursor:pointer;pointer-events:auto}
   #hero.dim{opacity:.18;filter:blur(1px)}
 
