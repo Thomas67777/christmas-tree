@@ -1161,7 +1161,7 @@ X.adapt = function (dt) {
     var segs = 26;
     for (var i = 0; i <= segs; i++) {
       var t = i / segs;
-      var y = t * T.H * 0.955;
+      var y = t * T.H * 0.925;
       var sway = Math.sin(t * 2.2) * 0.05;
       pts.push(new THREE.Vector3(sway, y, Math.cos(t * 1.7) * 0.045));
       radii.push(0.145 * Math.pow(1 - t, 0.55) + 0.022);
@@ -1251,6 +1251,24 @@ X.adapt = function (dt) {
         trunkSites++;
       }
     }
+    // crown: clothes the top cone of the trunk so no bare pole shows above the last whorl.
+    // these go at the FRONT of the site list: the twig builder fills cards in order and
+    // stops when it runs out, so anything appended last would never get any.
+    var crown = [];
+    for (var cy = T.H - 2.1; cy < T.H - 0.15; cy += 0.05) {
+      var ctt = X.clamp(cy / T.H, 0, 1);
+      var cprof = T.profile(cy);
+      for (var cq = 0; cq < 4; cq++) {
+        var ca2 = rnd() * 6.283185;
+        var crad = cprof * (0.28 + rnd() * 0.44);
+        crown.push({
+          p: new THREE.Vector3(Math.cos(ca2) * crad, cy + (rnd() - 0.5) * 0.05, Math.sin(ca2) * crad),
+          dir: new THREE.Vector3(Math.cos(ca2) * 0.85, 0.30 + rnd() * 0.26, Math.sin(ca2) * 0.85).normalize(),
+          r: 0.02, w: 1.45, t: ctt
+        });
+      }
+    }
+    sites = crown.concat(sites);
     var geo = tb.build();
     var tex = T.barkTexture();
     tex.repeat.set(3, 3);
@@ -1413,7 +1431,7 @@ X.adapt = function (dt) {
       var dirFlip = s % 2 ? 1 : -1;
       for (var i = 0; i < perStrand; i++) {
         var u = i / (perStrand - 1);
-        var y = 0.72 + u * (T.H - 1.3);
+        var y = 0.72 + u * (T.H - 0.55);
         var ang = phase + dirFlip * u * turns * 6.283185;
         var r = T.profile(y) * (1.0 + 0.035 * Math.sin(u * 15.0 + s * 2.1));
         bulbs.push({
@@ -1493,7 +1511,7 @@ X.adapt = function (dt) {
     var picks = [];
     for (var l = 0; l < nLights; l++) {
       var uy = (l + 0.6) / nLights;
-      var ly = 1.1 + uy * (T.H - 2.6);
+      var ly = 1.1 + uy * (T.H - 1.15);
       var la = l * 2.399963 + 0.4;
       var lr = T.profile(ly) * (0.72 + (l % 3) * 0.06);
       var bp = new THREE.Vector3(Math.cos(la) * lr, ly, Math.sin(la) * lr);
@@ -1598,7 +1616,7 @@ X.adapt = function (dt) {
       metalness: 0.92, roughness: 0.14, envMapIntensity: 3.0, flatShading: true
     });
     var mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = T.H + 0.44;
+    mesh.position.y = T.H + 0.62;
     g.add(mesh);
 
     // rays: an additive billboard with soft spikes and a hot core
