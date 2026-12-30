@@ -1851,14 +1851,15 @@ X.adapt = function (dt) {
       uniforms: {
         uTime: { value: 0 }, uPix: { value: window.devicePixelRatio || 1 },
         uL0: { value: lp[0] }, uL1: { value: lp[1] }, uL2: { value: lp[2] }, uL3: { value: lp[3] },
-        uWind: { value: new THREE.Vector2(0.7, 0.25) }, uOpacity: { value: 1.0 }
+        uWind: { value: new THREE.Vector2(0.7, 0.25) }, uOpacity: { value: 1.0 },
+        uRes: { value: new THREE.Vector2(1, 1) }, uShutter: { value: 0.09 }
       },
       vertexShader: [
         'precision highp float;',
         'attribute float aSeed;attribute float aSize;',
         'uniform float uTime;uniform float uPix;uniform vec3 uL0;uniform vec3 uL1;uniform vec3 uL2;uniform vec3 uL3;',
-        'uniform vec2 uWind;',
-        'varying float vAlpha;varying float vGlow;',
+        'uniform vec2 uWind;uniform vec2 uRes;uniform float uShutter;',
+        'varying float vAlpha;varying float vGlow;varying vec2 vDir;varying float vHalf;varying float vRad;varying float vSize;',
         'void main(){',
         ' vec3 p = position;',
         ' float t = uTime;',
@@ -1873,7 +1874,26 @@ X.adapt = function (dt) {
         ' vec4 cp = projectionMatrix * mv;',
         ' gl_Position = cp;',
         ' float sz = aSize * (0.0022 + 0.009/ max(1.0, dist*0.25));',
-        ' gl_PointSize = clamp(sz * uPix * 1000.0, 1.0, 5.0);',
+        ' float basePx = clamp(sz * uPix * 1000.0, 1.0, 5.0);',
+        // motion blur: how far this flake travels across the screen during the shutter,
+        // in device pixels. Near flakes streak, far ones stay points.
+        ' vec3 vel = vec3(cos(t*0.42 + aSeed*33.0)*0.378 + uWind.x*0.55, -fall,',
+        '                  -sin(t*0.31 + aSeed*21.0)*0.279 + uWind.y*0.55);',
+        ' vec4 cp2 = projectionMatrix * (modelViewMatrix * vec4(p + vel*uShutter, 1.0));',
+        ' vec2 ndcA = cp.xy / max(0.0001, abs(cp.w));',
+        ' vec2 ndcB = cp2.xy / max(0.0001, abs(cp2.w));',
+        ' vec2 dvPx = (ndcB - ndcA) * 0.5 * uRes;',
+        ' float travel = length(dvPx);',
+        ' vDir = travel > 0.001 ? dvPx / travel : vec2(0.0, 1.0);',
+        ' vRad = basePx * 0.5;',
+        ' float wantHalf = vRad + travel * 0.5;',
+        ' float wantSize = wantHalf * 2.0;',
+        ' float gotSize = clamp(wantSize, 1.0, 26.0);',
+        ' float shrink = gotSize / max(wantSize, 0.001);',
+        ' vHalf = max(0.35, wantHalf * shrink);',
+        ' vRad = max(0.35, vRad * shrink);',
+        ' vSize = gotSize;',
+        ' gl_PointSize = gotSize;',
         ' vAlpha = smoothstep(0.6, 4.0, dist) * smoothstep(60.0, 18.0, dist) * (0.35+aSeed*0.65);',
         ' float g = 0.0;',
         ' g += 1.0/(1.0+pow(length(p-uL0),2.0)*0.55);',
@@ -1885,11 +1905,15 @@ X.adapt = function (dt) {
       ].join('\n'),
       fragmentShader: [
         'precision highp float;varying float vAlpha;varying float vGlow;uniform float uOpacity;',
+        'varying vec2 vDir;varying float vHalf;varying float vRad;varying float vSize;',
         'void main(){',
-        ' vec2 c = gl_PointCoord-0.5;',
-        ' float d = length(c);',
-        ' if(d>0.5) discard;',
-        ' float a = smoothstep(0.5,0.06,d);',
+        ' vec2 px = (gl_PointCoord-0.5)*vSize;',
+        ' float along = dot(px, vDir);',
+        ' float across = dot(px, vec2(-vDir.y, vDir.x));',
+        ' float d = length(vec2(along/max(vHalf,0.001), across/max(vRad,0.001)));',
+        ' if(d>1.0) discard;',
+        ' float a = smoothstep(1.0,0.12,d);',
+        ' a *= mix(1.0, 0.62, clamp((vHalf-vRad)/6.0, 0.0, 1.0));',
         ' vec3 col = mix(vec3(0.72,0.82,1.0), vec3(1.0,0.85,0.6), clamp(vGlow,0.0,1.0));',
         ' gl_FragColor = vec4(col*(0.5+vGlow*1.2), a*vAlpha*uOpacity*0.5);',
         '}'
@@ -2650,6 +2674,7 @@ X.adapt = function (dt) {
       films.mat.uniforms.uTime.value = t;
       greet.mat.uniforms.uTime.value = t;
       snow.material.uniforms.uTime.value = t;
+      snow.material.uniforms.uRes.value.set(X.res.w, X.res.h);
       W.filmRot += dt * 0.028;
       placeFilms();
       placeLanterns(t);
@@ -2814,6 +2839,7 @@ X.adapt = function (dt) {
     W.update = function (dt, t) {
       W.sky.material.uniforms.uTime.value = t;
       W.snow.material.uniforms.uTime.value = t;
+      W.snow.material.uniforms.uRes.value.set(X.res.w, X.res.h);
       lt.haloMat.uniforms.uTime.value = t;
       // twinkle
       for (var b = 0; b < lt.bulbs.length; b++) {
