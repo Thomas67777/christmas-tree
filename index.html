@@ -511,6 +511,15 @@ X.adapt = function (dt) {
   };
 
   /* ---------- twig cards: alpha-mapped foliage ---------- */
+  // anisotropic strand highlight: two key lights (the tree star overhead and a bright
+  // bulb inside the canopy) give a Kajiya-Kay style lobe along the needles, so they
+  // catch glints the way hair does instead of shading like flat cards.
+  R.twigU = {
+    uKey1: { value: new THREE.Vector3(0, 11.0, 0) },
+    uKey2: { value: new THREE.Vector3(2.0, 6.0, 2.0) },
+    uAniso: { value: 0.55 }
+  };
+
   R.twigMaterial = function () {
     var t = X.TEX.twig;
     if (!t) return null;
@@ -522,12 +531,40 @@ X.adapt = function (dt) {
     });
     m.normalScale.set(0.85, 0.85);
     m.onBeforeCompile = function (sh) {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        '#include <lights_fragment_end>',
-        '#include <lights_fragment_end>\n' +
-        ' float rimT = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);\n' +
-        ' reflectedLight.directDiffuse += diffuseColor.rgb * rimT * vec3(0.16,0.22,0.10);'
-      );
+      sh.uniforms.uKey1 = R.twigU.uKey1;
+      sh.uniforms.uKey2 = R.twigU.uKey2;
+      sh.uniforms.uAniso = R.twigU.uAniso;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>',
+          '#include <common>\nvarying vec3 vStrand;\nvarying vec3 vWPos;')
+        .replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n' +
+          '#ifdef USE_INSTANCING\n' +
+          ' vStrand = normalize((modelMatrix * vec4(mat3(instanceMatrix) * vec3(0.0,1.0,0.0), 0.0)).xyz);\n' +
+          ' vWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n' +
+          '#else\n' +
+          ' vStrand = normalize((modelMatrix * vec4(0.0,1.0,0.0,0.0)).xyz);\n' +
+          ' vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n' +
+          '#endif');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>',
+          '#include <common>\nvarying vec3 vStrand;\nvarying vec3 vWPos;\n' +
+          'uniform vec3 uKey1;\nuniform vec3 uKey2;\nuniform float uAniso;\n' +
+          'float kkLobe(float t){ float p = max(0.0, 1.0 - t*t); float p2 = p*p; float p4 = p2*p2; float p8 = p4*p4; float p16 = p8*p8; return p16*p8; }')
+        .replace('#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\n' +
+          ' float rimT = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);\n' +
+          ' reflectedLight.directDiffuse += diffuseColor.rgb * rimT * vec3(0.16,0.22,0.10);\n' +
+          ' if (uAniso > 0.001) {\n' +
+          '  vec3 Vw = normalize(cameraPosition - vWPos);\n' +
+          '  float aSpec = 0.0;\n' +
+          '  vec3 d1 = uKey1 - vWPos; float l1 = length(d1);\n' +
+          '  aSpec += kkLobe(dot(vStrand, normalize(normalize(d1/max(l1,0.001)) + Vw))) / (1.0 + 0.045*l1*l1);\n' +
+          '  vec3 d2 = uKey2 - vWPos; float l2 = length(d2);\n' +
+          '  aSpec += kkLobe(dot(vStrand, normalize(normalize(d2/max(l2,0.001)) + Vw))) / (1.0 + 0.10*l2*l2);\n' +
+          '  reflectedLight.directSpecular += aSpec * uAniso * vec3(1.0,0.83,0.56) * (0.35 + 0.65*diffuseColor.rgb);\n' +
+          ' }'
+        );
     };
     return m;
   };
@@ -2798,6 +2835,14 @@ X.adapt = function (dt) {
 
     W.orn = T.buildOrnaments(scene);
     W.star = T.buildStar(scene);
+    // point the anisotropic twig lobe at the star above and a bright bulb inside the canopy
+    if (X.R && X.R.twigU) {
+      X.R.twigU.uKey1.value.set(0, T.H + 0.5, 0);
+      if (lt && lt.picks && lt.picks.length) {
+        var midPick = lt.picks[Math.floor(lt.picks.length * 0.55)] || lt.picks[0];
+        X.R.twigU.uKey2.value.copy(midPick);
+      }
+    }
     W.gifts = T.buildGifts(scene, X.C.giftMessages);
     W.portal = T.buildPortal(scene);
 
