@@ -1317,7 +1317,15 @@ X.adapt = function (dt) {
         });
       }
     }
-    sites = crown.concat(sleeve, sites);
+    // the tip starves: buildTwigs fills cards in site order and stops at the budget,
+    // and whorls are pushed bottom-first, so the topmost sites get none. Give the top
+    // of the tree priority, then the body.
+    var tip = [], body = [];
+    for (var si = 0; si < sites.length; si++) {
+      if (sites[si].t > 0.90 && (si & 1) === 0) tip.push(sites[si]);
+      else body.push(sites[si]);
+    }
+    sites = crown.concat(sleeve, tip, body);
     var geo = tb.build();
     var tex = T.barkTexture();
     tex.repeat.set(3, 3);
